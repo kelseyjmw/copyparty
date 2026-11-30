@@ -2068,7 +2068,7 @@ class MultipartParser(object):
                 raise Pebkac(400, "missing field name: %r" % (ln,))
 
             try:
-                fn = self.re_cdisp_file.match(ln).group(1)  # type: ignore
+                raw_filename = self.re_cdisp_file.match(ln).group(1)  # type: ignore
             except:
                 # this is not a file upload, we're done
                 return field, None
@@ -2082,39 +2082,39 @@ class MultipartParser(object):
             if is_webkit:
                 # quotes become %22 but they don't escape the %
                 # so unescaping the quotes could turn messi
-                return field, fn.split('"')[0]
+                return field, raw_filename.split('"')[0]
 
             # also ez if filename doesn't contain "
-            if not fn.split('"')[0].endswith("\\"):
-                return field, fn.split('"')[0]
+            if not raw_filename.split('"')[0].endswith("\\"):
+                return field, raw_filename.split('"')[0]
 
-            return field, self._unescape_firefox_filename(fn)
+            return field, self._unescape_firefox_filename(raw_filename)
 
         raise Pebkac(400, "server expected a multipart header but you never sent one")
     
     @staticmethod
-    def _unescape_firefox_filename(fn: str) -> str:
+    def _unescape_firefox_filename(raw_filename: str) -> str:
         """
         unescapes a quoted filename from a content-disposition header;
         firefox escapes " but forgets to escape \\ so this breaks on
         filenames that contain \\" (it'll truncate after the \\)
         """
-        ret = ""
-        esc = False
-        for ch in fn:
-            if esc:
-                esc = False
+        unescaped = ""
+        escape_next = False
+        for ch in raw_filename:
+            if escape_next:
+                escape_next = False
                 if ch not in ['"', "\\"]:
-                    ret += "\\"
-                ret += ch
+                    unescaped += "\\"
+                unescaped += ch
             elif ch == "\\":
-                esc = True
+                escape_next = True
             elif ch == '"':
                 break
             else:
-                ret += ch
+                unescaped += ch
 
-        return ret
+        return unescaped
 
     def _read_data(self) -> Generator[bytes, None, None]:
         blen = len(self.boundary)
