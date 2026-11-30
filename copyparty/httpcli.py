@@ -7505,13 +7505,12 @@ class HttpCli(object):
             else:
                 ls_names = exclude_dotfiles(ls_names)
 
+        has_read_access = self.can_read and self.uname in vn.axs.uread
+        has_dirkey_access = "dks" in vf and use_dirkey
+        dirkeys_enabled = "dk" in vf and not use_filekey
         add_dk = (
-            "dk" in vf
-            and not use_filekey
-            and (
-                (self.can_read and self.uname in vn.axs.uread)
-                or ("dks" in vf and use_dirkey)
-            )
+            dirkeys_enabled
+            and (has_read_access or has_dirkey_access)
             and vf.get("dk")
         )
         add_fk = vf.get("fk")
