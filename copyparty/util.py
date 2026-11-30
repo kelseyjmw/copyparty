@@ -2088,27 +2088,33 @@ class MultipartParser(object):
             if not fn.split('"')[0].endswith("\\"):
                 return field, fn.split('"')[0]
 
-            # this breaks on firefox uploads that contain \"
-            # since firefox escapes " but forgets to escape \
-            # so it'll truncate after the \
-            ret = ""
-            esc = False
-            for ch in fn:
-                if esc:
-                    esc = False
-                    if ch not in ['"', "\\"]:
-                        ret += "\\"
-                    ret += ch
-                elif ch == "\\":
-                    esc = True
-                elif ch == '"':
-                    break
-                else:
-                    ret += ch
-
-            return field, ret
+            return field, self._unescape_firefox_filename(fn)
 
         raise Pebkac(400, "server expected a multipart header but you never sent one")
+    
+    @staticmethod
+    def _unescape_firefox_filename(fn: str) -> str:
+        """
+        unescapes a quoted filename from a content-disposition header;
+        firefox escapes " but forgets to escape \\ so this breaks on
+        filenames that contain \\" (it'll truncate after the \\)
+        """
+        ret = ""
+        esc = False
+        for ch in fn:
+            if esc:
+                esc = False
+                if ch not in ['"', "\\"]:
+                    ret += "\\"
+                ret += ch
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                break
+            else:
+                ret += ch
+
+        return ret
 
     def _read_data(self) -> Generator[bytes, None, None]:
         blen = len(self.boundary)
